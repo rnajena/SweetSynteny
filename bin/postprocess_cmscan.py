@@ -1,11 +1,12 @@
 # (C) 2024, Maria Schreiber, MIT license
 """
-Modified postprocess_cmscan.py
+Postprocess_cmscan.py
 Links Rfam domains from representative ncRNA sequences back to all MMseqs cluster members.
 """
 import csv
 import argparse
 import os
+from pathlib import Path
 
 def setup_parser():
     """Configure command-line argument parser."""
@@ -17,18 +18,8 @@ def setup_parser():
     parser.add_argument('--overwrite', action='store_true', help='Overwrite the output file instead of appending.')
     return parser
 
-
 def ensure_input_file(path):
-    if not os.path.exists(path):
-        raise FileNotFoundError(f'Input file not found: {path}')
-    if not os.path.isfile(path):
-        raise ValueError(f'Expected a file but found: {path}')
-
-
-def ensure_output_dir(path):
-    output_dir = os.path.dirname(path)
-    if output_dir and not os.path.exists(output_dir):
-        os.makedirs(output_dir, exist_ok=True)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
 
 def read_mmseqs_mapping(map_file):
     """
@@ -114,7 +105,6 @@ def main():
 
     ensure_input_file(args.cmscan_file)
     ensure_input_file(args.mmseqs_map)
-    ensure_output_dir(args.output_file)
 
     mmseqs_mapping = read_mmseqs_mapping(args.mmseqs_map)
     cmscan_lst = read_file(args.cmscan_file)
