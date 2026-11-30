@@ -1,15 +1,16 @@
 # (C) 2024, Maria Schreiber, MIT license
 """
-Modified postprocess_hmmscan.py
+Postprocess_hmmscan.py
 Links Pfam domains from representative protein sequences back to all MMseqs cluster members.
 """
 import csv
 import argparse
 import os
+from pathlib import Path
 
 def setup_parser():
     """Configure command-line argument parser."""
-    parser = argparse.ArgumentParser(description='Postprocessing sRNA clustering with MMseqs mapping')
+    parser = argparse.ArgumentParser(description='Postprocessing protein clustering with MMseqs mapping')
     parser.add_argument('-hf', '--hmmscan_file', required=True, help='hmmscan tblout file')
     parser.add_argument('--mmseqs_map', required=True, help="ncrna_clust_cluster.tsv from MMseqs")
     parser.add_argument('-o', '--output_file', required=True, help='Path for output file')
@@ -17,18 +18,8 @@ def setup_parser():
     parser.add_argument('--overwrite', action='store_true', help='Overwrite the output file instead of appending.')
     return parser
 
-
-def ensure_input_file(path):
-    if not os.path.exists(path):
-        raise FileNotFoundError(f'Input file not found: {path}')
-    if not os.path.isfile(path):
-        raise ValueError(f'Expected a file but found: {path}')
-
-
 def ensure_output_dir(path):
-    output_dir = os.path.dirname(path)
-    if output_dir and not os.path.exists(output_dir):
-        os.makedirs(output_dir, exist_ok=True)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
 
 def read_mmseqs_mapping(map_file):
     """
@@ -69,25 +60,19 @@ def read_file(hmmscan_file):
                 'target_name': row[0],
                 'target_accession': row[1],
                 'query_name': row[2],
-                'e_value': row[15]
+                'e_value': row[4]
             }
             results.append(result)
     
     return results  
     
 def filter_hits(results):
-    """Keep only the best (lowest E-value) hit for each representative query."""
+    """Keep only the best (lowest E-value) hit for each query."""
     best_hits = {}
     for entry in results:
         qname = entry['query_name']
-        try:
-            evalue = float(entry['e_value'])
-        except ValueError:
-            continue
-
-        if qname not in best_hits or evalue < float(best_hits[qname]['e_value']):
+        if qname not in best_hits or entry['e_value'] < best_hits[qname]['e_value']:
             best_hits[qname] = entry
-
     return best_hits
 
 def write_mapped_output(best_hits, mmseqs_mapping, output_file, gene_of_interest, overwrite=False):
@@ -112,8 +97,6 @@ def main():
     parser = setup_parser()
     args = parser.parse_args()
 
-    ensure_input_file(args.hmmscan_file)
-    ensure_input_file(args.mmseqs_map)
     ensure_output_dir(args.output_file)
 
     mmseqs_mapping = read_mmseqs_mapping(args.mmseqs_map)
